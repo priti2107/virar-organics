@@ -1,4 +1,43 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { LogoutButton } from "@/components/auth/LogoutButton";
+import { auth } from "@/lib/auth";
+
+async function NavbarAuthActions() {
+  const session = await auth();
+  const user = session?.user;
+
+  if (!user) {
+    return (
+      <div className="flex items-center gap-3">
+        <Link
+          href="/login"
+          className="rounded-md px-3 py-1.5 font-medium text-zinc-700 hover:bg-zinc-100"
+        >
+          Login
+        </Link>
+        <Link
+          href="/register"
+          className="rounded-md bg-emerald-700 px-3 py-1.5 font-medium text-white hover:bg-emerald-800"
+        >
+          Register
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-3">
+      <div className="hidden items-center gap-2 sm:flex">
+        <span className="text-sm font-medium text-zinc-800">{user.name}</span>
+        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+          {user.role}
+        </span>
+      </div>
+      <LogoutButton />
+    </div>
+  );
+}
 
 export function Navbar() {
   return (
@@ -12,10 +51,24 @@ export function Navbar() {
           Virar Organics
         </Link>
 
-        <nav aria-label="Primary" className="flex items-center gap-6 text-sm text-zinc-600">
-          <Link href="/" className="font-medium text-emerald-800 hover:text-emerald-600">
+        <nav
+          aria-label="Primary"
+          className="flex items-center gap-5 text-sm text-zinc-600"
+        >
+          <Link
+            href="/"
+            className="font-medium text-emerald-800 hover:text-emerald-600"
+          >
             Home
           </Link>
+
+          <Suspense
+            fallback={
+              <div className="h-8 w-28 animate-pulse rounded-md bg-zinc-100" />
+            }
+          >
+            <NavbarAuthActions />
+          </Suspense>
         </nav>
       </div>
     </header>
