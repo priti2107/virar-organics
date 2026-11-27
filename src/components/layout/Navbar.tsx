@@ -59,7 +59,7 @@ export function Navbar() {
             href="/"
             className="font-medium text-emerald-800 hover:text-emerald-600"
           >
-            Home
+            Store
           </Link>
 
           <Suspense
