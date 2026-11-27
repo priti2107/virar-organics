@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AddToCartButton } from "@/components/store/AddToCartButton";
 import { ProductImage } from "@/components/store/ProductImage";
 import { formatPaiseToINR } from "@/lib/currency";
 import type { PublicProduct } from "@/lib/services/products";
@@ -50,7 +51,7 @@ export function ProductCard({ product }: ProductCardProps) {
         </p>
       </div>
 
-      <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3">
+      <div className="mt-4 flex items-center justify-between gap-2 border-t border-zinc-100 pt-3">
         <div>
           <span className="text-base font-bold text-zinc-900">
             {formatPaiseToINR(product.priceInPaise)}
@@ -58,12 +59,19 @@ export function ProductCard({ product }: ProductCardProps) {
           <span className="ml-1 text-xs text-zinc-500">/ {product.unit}</span>
         </div>
 
-        <Link
-          href={`/products/${product.slug}`}
-          className="rounded-md border border-emerald-700 px-3 py-1.5 text-xs font-medium text-emerald-800 transition-colors hover:bg-emerald-50"
-        >
-          View details
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            href={`/products/${product.slug}`}
+            className="rounded-md border border-zinc-300 px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50"
+          >
+            Details
+          </Link>
+          <AddToCartButton
+            productId={product.id}
+            stock={product.stock}
+            variant="card"
+          />
+        </div>
       </div>
     </article>
   );

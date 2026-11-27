@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { LogoutButton } from "@/components/auth/LogoutButton";
+import { CartBadgeLink } from "@/components/store/CartBadgeLink";
 import { auth } from "@/lib/auth";
 
 async function NavbarAuthActions() {
@@ -53,7 +54,7 @@ export function Navbar() {
 
         <nav
           aria-label="Primary"
-          className="flex items-center gap-5 text-sm text-zinc-600"
+          className="flex flex-wrap items-center gap-4 text-sm text-zinc-600"
         >
           <Link
             href="/"
@@ -61,6 +62,15 @@ export function Navbar() {
           >
             Store
           </Link>
+
+          <Link
+            href="/bulk-enquiry"
+            className="font-medium text-zinc-700 hover:text-emerald-700"
+          >
+            Bulk Enquiry
+          </Link>
+
+          <CartBadgeLink />
 
           <Suspense
             fallback={

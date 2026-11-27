@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { AddToCartButton } from "@/components/store/AddToCartButton";
 import { ProductImage } from "@/components/store/ProductImage";
 import { formatPaiseToINR } from "@/lib/currency";
 import { getActiveProductBySlugOrId } from "@/lib/services/products";
@@ -92,7 +93,13 @@ async function ProductDetailContent({
             </div>
           </div>
 
-          <div className="space-y-3 border-t border-zinc-200 pt-4">
+          <div className="space-y-4 border-t border-zinc-200 pt-4">
+            <AddToCartButton
+              productId={product.id}
+              stock={product.stock}
+              variant="detail"
+            />
+
             {isOutOfStock ? (
               <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                 This item is currently out of stock. Please check back soon.
@@ -103,12 +110,20 @@ async function ProductDetailContent({
               </p>
             )}
 
-            <Link
-              href="/"
-              className="inline-block rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
-            >
-              ← Back to store
-            </Link>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href="/"
+                className="inline-block rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+              >
+                ← Back to store
+              </Link>
+              <Link
+                href="/cart"
+                className="inline-block rounded-md border border-emerald-700 px-4 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-50"
+              >
+                View Cart
+              </Link>
+            </div>
           </div>
         </div>
       </div>
