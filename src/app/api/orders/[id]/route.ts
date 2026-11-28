@@ -1,5 +1,6 @@
 import { Role } from "@prisma/client";
 import { NextResponse } from "next/server";
+import { PATCH as adminUpdateOrderPatch } from "@/app/api/admin/orders/[id]/route";
 import {
   authErrorResponse,
   requireOwnership,
@@ -36,3 +37,5 @@ export async function GET(
     throw error;
   }
 }
+
+export const PATCH = adminUpdateOrderPatch;

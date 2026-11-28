@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { POST as adminCreateProductPost } from "@/app/api/admin/products/route";
 import { getActiveProducts } from "@/lib/services/products";
 import { productQuerySchema } from "@/validators/product";
 
@@ -26,3 +27,5 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({ products });
 }
+
+export const POST = adminCreateProductPost;

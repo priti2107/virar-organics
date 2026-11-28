@@ -24,6 +24,30 @@ export class OrderCreationError extends Error {
   }
 }
 
+export class OrderStatusUpdateError extends Error {
+  readonly status: 400 | 404 | 409;
+
+  constructor(status: 400 | 404 | 409, message: string) {
+    super(message);
+    this.name = "OrderStatusUpdateError";
+    this.status = status;
+  }
+}
+
+const VALID_ORDER_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
+  PENDING: [OrderStatus.PAID, OrderStatus.SHIPPED, OrderStatus.CANCELLED],
+  PAID: [OrderStatus.SHIPPED, OrderStatus.CANCELLED],
+  SHIPPED: [OrderStatus.DELIVERED],
+  DELIVERED: [],
+  CANCELLED: [],
+};
+
+export function getAllowedNextOrderStatuses(
+  current: OrderStatus
+): readonly OrderStatus[] {
+  return VALID_ORDER_TRANSITIONS[current];
+}
+
 export const orderDetailInclude = {
   items: {
     orderBy: { id: "asc" },
@@ -337,5 +361,140 @@ export async function getOrderById(orderId: string): Promise<OrderWithDetails | 
   return prisma.order.findUnique({
     where: { id: orderId },
     include: orderDetailInclude,
+  });
+}
+
+export async function updateOrderStatusByAdmin(params: {
+  orderId: string;
+  nextStatus: OrderStatus;
+  cancellationReason?: string;
+  beforeCommitHook?: () => Promise<void>;
+}): Promise<{ order: OrderWithDetails; stockRestored: boolean }> {
+  const { orderId, nextStatus, cancellationReason, beforeCommitHook } = params;
+
+  return prisma.$transaction(async (tx) => {
+    const current = await tx.order.findUnique({
+      where: { id: orderId },
+      include: orderDetailInclude,
+    });
+
+    if (!current) {
+      throw new OrderStatusUpdateError(404, "Order not found.");
+    }
+
+    if (current.status === OrderStatus.CANCELLED && nextStatus === OrderStatus.CANCELLED) {
+      throw new OrderStatusUpdateError(409, "Order is already cancelled.");
+    }
+
+    const allowedNext = VALID_ORDER_TRANSITIONS[current.status];
+    if (!allowedNext.includes(nextStatus)) {
+      throw new OrderStatusUpdateError(
+        400,
+        `Invalid order status transition from ${current.status} to ${nextStatus}.`
+      );
+    }
+
+    if (nextStatus === OrderStatus.CANCELLED) {
+      const updated = await tx.order.updateMany({
+        where: {
+          id: orderId,
+          status: { in: [OrderStatus.PENDING, OrderStatus.PAID] },
+        },
+        data: {
+          status: OrderStatus.CANCELLED,
+          cancelledAt: new Date(),
+          cancellationReason: cancellationReason ?? "Cancelled by admin",
+        },
+      });
+
+      if (updated.count !== 1) {
+        throw new OrderStatusUpdateError(
+          409,
+          "Order was already cancelled or modified."
+        );
+      }
+
+      const sortedItems = [...current.items].sort((a, b) =>
+        a.productId.localeCompare(b.productId)
+      );
+
+      for (const item of sortedItems) {
+        await tx.product.update({
+          where: { id: item.productId },
+          data: { stock: { increment: item.quantity } },
+        });
+      }
+
+      if (current.payment) {
+        if (current.payment.status === PaymentStatus.CAPTURED) {
+          await tx.payment.update({
+            where: { id: current.payment.id },
+            data: { status: PaymentStatus.REFUNDED },
+          });
+        } else if (
+          current.payment.status === PaymentStatus.PENDING ||
+          current.payment.status === PaymentStatus.AUTHORIZED
+        ) {
+          await tx.payment.update({
+            where: { id: current.payment.id },
+            data: { status: PaymentStatus.FAILED },
+          });
+        }
+      }
+
+      if (beforeCommitHook) {
+        await beforeCommitHook();
+      }
+
+      const refreshed = await tx.order.findUniqueOrThrow({
+        where: { id: orderId },
+        include: orderDetailInclude,
+      });
+
+      return { order: refreshed, stockRestored: true };
+    }
+
+    const updated = await tx.order.updateMany({
+      where: {
+        id: orderId,
+        status: current.status,
+      },
+      data: {
+        status: nextStatus,
+      },
+    });
+
+    if (updated.count !== 1) {
+      throw new OrderStatusUpdateError(
+        409,
+        "Order status changed concurrently. Please refresh and try again."
+      );
+    }
+
+    if (
+      current.payment &&
+      current.paymentMethod === PaymentMethod.COD &&
+      current.payment.status === PaymentStatus.PENDING &&
+      (nextStatus === OrderStatus.PAID || nextStatus === OrderStatus.DELIVERED)
+    ) {
+      await tx.payment.update({
+        where: { id: current.payment.id },
+        data: {
+          status: PaymentStatus.CAPTURED,
+          paidAt: new Date(),
+        },
+      });
+    }
+
+    if (beforeCommitHook) {
+      await beforeCommitHook();
+    }
+
+    const refreshed = await tx.order.findUniqueOrThrow({
+      where: { id: orderId },
+      include: orderDetailInclude,
+    });
+
+    return { order: refreshed, stockRestored: false };
   });
 }

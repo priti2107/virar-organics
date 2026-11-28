@@ -30,6 +30,22 @@ async function NavbarAuthActions() {
 
   return (
     <div className="flex items-center gap-3">
+      {user.role === Role.ADMIN && (
+        <Link
+          href="/admin"
+          className="font-medium text-emerald-800 hover:text-emerald-600"
+        >
+          Admin
+        </Link>
+      )}
+      {user.role === Role.SALES_EXECUTIVE && (
+        <Link
+          href="/admin/leads"
+          className="font-medium text-emerald-800 hover:text-emerald-600"
+        >
+          CRM Leads
+        </Link>
+      )}
       {(user.role === Role.CUSTOMER || user.role === Role.ADMIN) && (
         <Link
           href="/orders"

@@ -1,4 +1,8 @@
 import { NextResponse } from "next/server";
+import {
+  DELETE as adminDeleteProduct,
+  PATCH as adminPatchProduct,
+} from "@/app/api/admin/products/[id]/route";
 import { getActiveProductBySlugOrId } from "@/lib/services/products";
 import { productIdentifierSchema } from "@/validators/product";
 
@@ -24,3 +28,6 @@ export async function GET(
 
   return NextResponse.json({ product });
 }
+
+export const PATCH = adminPatchProduct;
+export const DELETE = adminDeleteProduct;
