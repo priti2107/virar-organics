@@ -1,0 +1,548 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useCart } from "@/components/store/CartProvider";
+import { formatPaiseToINR } from "@/lib/currency";
+import type { ValidatedCartSummary } from "@/lib/services/cart";
+
+export interface SavedAddressOption {
+  id: string;
+  fullName: string;
+  phone: string;
+  line1: string;
+  line2: string | null;
+  city: string;
+  state: string;
+  postalCode: string;
+  isDefault: boolean;
+}
+
+interface CheckoutFormProps {
+  savedAddresses: SavedAddressOption[];
+  customerName: string;
+}
+
+export function CheckoutForm({
+  savedAddresses,
+  customerName,
+}: CheckoutFormProps) {
+  const router = useRouter();
+  const { items, isHydrated, clearCart } = useCart();
+  const submittingRef = useRef(false);
+
+  const requestKey = useMemo(() => JSON.stringify(items), [items]);
+  const [validationState, setValidationState] = useState<{
+    key: string;
+    summary: ValidatedCartSummary | null;
+    error: string | null;
+  }>({
+    key: "",
+    summary: null,
+    error: null,
+  });
+
+  const defaultAddr =
+    savedAddresses.find((a) => a.isDefault) ?? savedAddresses[0] ?? null;
+
+  const [selectedAddressId, setSelectedAddressId] = useState<string>(
+    defaultAddr ? defaultAddr.id : "NEW"
+  );
+  const [fullName, setFullName] = useState(customerName);
+  const [phone, setPhone] = useState("");
+  const [line1, setLine1] = useState("");
+  const [line2, setLine2] = useState("");
+  const [city, setCity] = useState("");
+  const [stateName, setStateName] = useState("Maharashtra");
+  const [postalCode, setPostalCode] = useState("");
+  const [saveAddress, setSaveAddress] = useState(true);
+  const [paymentMethod] = useState<"COD">("COD");
+
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isHydrated || items.length === 0) {
+      return;
+    }
+
+    const controller = new AbortController();
+
+    fetch("/api/cart/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items }),
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        const data = (await res.json()) as ValidatedCartSummary & {
+          error?: string;
+        };
+        if (!res.ok) {
+          throw new Error(data.error ?? "Unable to verify cart.");
+        }
+        setValidationState({ key: requestKey, summary: data, error: null });
+      })
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        setValidationState({
+          key: requestKey,
+          summary: null,
+          error:
+            err instanceof Error ? err.message : "Failed to load cart summary.",
+        });
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [items, isHydrated, requestKey]);
+
+  const isLoading =
+    !isHydrated ||
+    (items.length > 0 &&
+      validationState.summary === null &&
+      validationState.key !== requestKey);
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4">
+        <div className="h-40 animate-pulse rounded-xl border border-zinc-200 bg-zinc-50" />
+        <div className="h-40 animate-pulse rounded-xl border border-zinc-200 bg-zinc-50" />
+      </div>
+    );
+  }
+
+  if (items.length === 0) {
+    return (
+      <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-10 text-center">
+        <h2 className="text-lg font-semibold text-zinc-900">
+          Your cart is empty
+        </h2>
+        <p className="mt-2 text-sm text-zinc-600">
+          Add organic products to your cart before checking out.
+        </p>
+        <Link
+          href="/"
+          className="mt-5 inline-block rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800"
+        >
+          Browse products
+        </Link>
+      </div>
+    );
+  }
+
+  const summary = validationState.summary;
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submittingRef.current) {
+      return;
+    }
+
+    if (summary?.hasIssues) {
+      setSubmitError(
+        "Please adjust or remove unavailable items in your cart before placing the order."
+      );
+      return;
+    }
+
+    submittingRef.current = true;
+    setSubmitting(true);
+    setSubmitError(null);
+
+    try {
+      const payload =
+        selectedAddressId !== "NEW"
+          ? {
+              items,
+              paymentMethod,
+              addressId: selectedAddressId,
+            }
+          : {
+              items,
+              paymentMethod,
+              shippingAddress: {
+                fullName: fullName.trim(),
+                phone: phone.trim(),
+                line1: line1.trim(),
+                line2: line2.trim() || undefined,
+                city: city.trim(),
+                state: stateName.trim(),
+                postalCode: postalCode.trim(),
+              },
+              saveAddress,
+            };
+
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = (await res.json()) as {
+        error?: string;
+        order?: { id: string };
+      };
+
+      if (!res.ok || !data.order) {
+        setSubmitError(data.error ?? "Unable to place order.");
+        return;
+      }
+
+      clearCart();
+      router.push(`/orders/${data.order.id}?placed=1`);
+      router.refresh();
+    } catch {
+      setSubmitError("Network error while placing your order. Please try again.");
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="grid grid-cols-1 gap-8 lg:grid-cols-3"
+    >
+      <div className="space-y-6 lg:col-span-2">
+        {(submitError || validationState.error) && (
+          <div
+            role="alert"
+            className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          >
+            {submitError ?? validationState.error}
+          </div>
+        )}
+
+        {summary?.hasIssues && (
+          <div
+            role="status"
+            className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          >
+            Some items in your cart exceed current stock or are unavailable.{" "}
+            <Link href="/cart" className="font-semibold underline">
+              Return to Cart
+            </Link>{" "}
+            to update your quantities.
+          </div>
+        )}
+
+        <div className="rounded-xl border border-zinc-200 bg-white p-6">
+          <h2 className="text-lg font-semibold text-zinc-900">
+            1. Shipping Address
+          </h2>
+
+          {savedAddresses.length > 0 && (
+            <div className="mt-4 space-y-2.5">
+              <p className="text-xs font-medium tracking-wide text-zinc-500 uppercase">
+                Saved addresses
+              </p>
+              {savedAddresses.map((addr) => (
+                <label
+                  key={addr.id}
+                  className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 text-sm transition-colors ${
+                    selectedAddressId === addr.id
+                      ? "border-emerald-600 bg-emerald-50/40"
+                      : "border-zinc-200 hover:bg-zinc-50"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="addressSelection"
+                    value={addr.id}
+                    checked={selectedAddressId === addr.id}
+                    onChange={() => setSelectedAddressId(addr.id)}
+                    className="mt-1 accent-emerald-700"
+                  />
+                  <div>
+                    <p className="font-medium text-zinc-900">
+                      {addr.fullName} · {addr.phone}
+                    </p>
+                    <p className="text-zinc-600">
+                      {addr.line1}
+                      {addr.line2 ? `, ${addr.line2}` : ""}, {addr.city},{" "}
+                      {addr.state} - {addr.postalCode}
+                    </p>
+                  </div>
+                </label>
+              ))}
+
+              <label
+                className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3.5 text-sm transition-colors ${
+                  selectedAddressId === "NEW"
+                    ? "border-emerald-600 bg-emerald-50/40"
+                    : "border-zinc-200 hover:bg-zinc-50"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="addressSelection"
+                  value="NEW"
+                  checked={selectedAddressId === "NEW"}
+                  onChange={() => setSelectedAddressId("NEW")}
+                  className="accent-emerald-700"
+                />
+                <span className="font-medium text-zinc-900">
+                  Use a new shipping address
+                </span>
+              </label>
+            </div>
+          )}
+
+          {selectedAddressId === "NEW" && (
+            <div className="mt-4 space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="ship-name"
+                    className="block text-sm font-medium text-zinc-700"
+                  >
+                    Full name
+                  </label>
+                  <input
+                    id="ship-name"
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={100}
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="ship-phone"
+                    className="block text-sm font-medium text-zinc-700"
+                  >
+                    Phone number
+                  </label>
+                  <input
+                    id="ship-phone"
+                    type="tel"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+919820000000"
+                    className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="ship-line1"
+                  className="block text-sm font-medium text-zinc-700"
+                >
+                  Address line 1
+                </label>
+                <input
+                  id="ship-line1"
+                  type="text"
+                  required
+                  minLength={5}
+                  maxLength={200}
+                  value={line1}
+                  onChange={(e) => setLine1(e.target.value)}
+                  placeholder="House/Flat no., Building, Street"
+                  className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="ship-line2"
+                  className="block text-sm font-medium text-zinc-700"
+                >
+                  Landmark / Area (optional)
+                </label>
+                <input
+                  id="ship-line2"
+                  type="text"
+                  maxLength={200}
+                  value={line2}
+                  onChange={(e) => setLine2(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div>
+                  <label
+                    htmlFor="ship-city"
+                    className="block text-sm font-medium text-zinc-700"
+                  >
+                    City
+                  </label>
+                  <input
+                    id="ship-city"
+                    type="text"
+                    required
+                    minLength={2}
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="ship-state"
+                    className="block text-sm font-medium text-zinc-700"
+                  >
+                    State
+                  </label>
+                  <input
+                    id="ship-state"
+                    type="text"
+                    required
+                    minLength={2}
+                    value={stateName}
+                    onChange={(e) => setStateName(e.target.value)}
+                    className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="ship-pincode"
+                    className="block text-sm font-medium text-zinc-700"
+                  >
+                    Pincode
+                  </label>
+                  <input
+                    id="ship-pincode"
+                    type="text"
+                    required
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    value={postalCode}
+                    onChange={(e) => setPostalCode(e.target.value)}
+                    placeholder="401303"
+                    className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                  />
+                </div>
+              </div>
+
+              <label className="flex items-center gap-2 text-sm text-zinc-700">
+                <input
+                  type="checkbox"
+                  checked={saveAddress}
+                  onChange={(e) => setSaveAddress(e.target.checked)}
+                  className="accent-emerald-700"
+                />
+                Save this shipping address to my account
+              </label>
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-zinc-200 bg-white p-6">
+          <h2 className="text-lg font-semibold text-zinc-900">
+            2. Payment Method
+          </h2>
+
+          <div className="mt-4 space-y-3">
+            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-emerald-600 bg-emerald-50/40 p-4 text-sm">
+              <input
+                type="radio"
+                name="paymentMethod"
+                value="COD"
+                checked={paymentMethod === "COD"}
+                readOnly
+                className="mt-1 accent-emerald-700"
+              />
+              <div>
+                <p className="font-semibold text-zinc-900">
+                  Cash on Delivery (COD)
+                </p>
+                <p className="text-zinc-600">
+                  Pay in cash or UPI upon delivery at your doorstep.
+                </p>
+              </div>
+            </label>
+
+            <label className="flex cursor-not-allowed items-start gap-3 rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-sm opacity-65">
+              <input
+                type="radio"
+                name="paymentMethod"
+                value="RAZORPAY"
+                disabled
+                className="mt-1"
+              />
+              <div>
+                <p className="font-semibold text-zinc-700">
+                  Razorpay Online Payment (Test Mode)
+                </p>
+                <p className="text-xs text-zinc-500">
+                  Online card/UPI checkout via Razorpay will be enabled in the
+                  next milestone. Please choose Cash on Delivery now.
+                </p>
+              </div>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <aside className="h-fit rounded-xl border border-zinc-200 bg-zinc-50 p-6">
+        <h2 className="text-lg font-semibold text-zinc-900">Order Summary</h2>
+
+        <ul className="mt-4 divide-y divide-zinc-200 border-b border-zinc-200">
+          {(summary?.lines ?? []).map((line) => (
+            <li
+              key={line.productId}
+              className="flex items-start justify-between gap-3 py-3 text-sm"
+            >
+              <div>
+                <p className="font-medium text-zinc-900">
+                  {line.product?.name ?? "Unavailable"}
+                </p>
+                <p className="text-xs text-zinc-500">
+                  Qty: {line.requestedQuantity}
+                  {line.product
+                    ? ` × ${formatPaiseToINR(line.product.priceInPaise)}`
+                    : ""}
+                </p>
+                {line.message && (
+                  <p className="text-xs font-medium text-red-600">
+                    {line.message}
+                  </p>
+                )}
+              </div>
+              <span className="font-medium text-zinc-900">
+                {formatPaiseToINR(line.lineTotalInPaise)}
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-4 flex items-center justify-between">
+          <span className="text-base font-semibold text-zinc-900">
+            Total Payable
+          </span>
+          <span className="text-xl font-bold text-zinc-900">
+            {formatPaiseToINR(summary?.subtotalInPaise ?? 0)}
+          </span>
+        </div>
+
+        <button
+          type="submit"
+          disabled={submitting || Boolean(summary?.hasIssues)}
+          className="mt-5 w-full rounded-md bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-600"
+        >
+          {submitting ? "Placing order..." : "Place Order (Cash on Delivery)"}
+        </button>
+
+        <Link
+          href="/cart"
+          className="mt-3 block text-center text-xs font-medium text-emerald-700 hover:underline"
+        >
+          ← Back to Cart
+        </Link>
+      </aside>
+    </form>
+  );
+}

@@ -1,3 +1,4 @@
+import { Role } from "@prisma/client";
 import Link from "next/link";
 import { Suspense } from "react";
 import { LogoutButton } from "@/components/auth/LogoutButton";
@@ -29,6 +30,14 @@ async function NavbarAuthActions() {
 
   return (
     <div className="flex items-center gap-3">
+      {(user.role === Role.CUSTOMER || user.role === Role.ADMIN) && (
+        <Link
+          href="/orders"
+          className="font-medium text-zinc-700 hover:text-emerald-700"
+        >
+          My Orders
+        </Link>
+      )}
       <div className="hidden items-center gap-2 sm:flex">
         <span className="text-sm font-medium text-zinc-800">{user.name}</span>
         <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800">

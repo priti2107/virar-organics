@@ -1,0 +1,241 @@
+import { randomBytes } from "node:crypto";
+import {
+  OrderStatus,
+  PaymentMethod,
+  PaymentStatus,
+  type Prisma,
+} from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import type { CartItemInput } from "@/validators/cart";
+import type { ShippingAddressInput } from "@/validators/order";
+
+export class OrderCreationError extends Error {
+  readonly status: 400 | 404 | 409;
+
+  constructor(status: 400 | 404 | 409, message: string) {
+    super(message);
+    this.name = "OrderCreationError";
+    this.status = status;
+  }
+}
+
+export const orderDetailInclude = {
+  items: {
+    orderBy: { id: "asc" },
+  },
+  payment: true,
+} satisfies Prisma.OrderInclude;
+
+export type OrderWithDetails = Prisma.OrderGetPayload<{
+  include: typeof orderDetailInclude;
+}>;
+
+function generateOrderNumber(): string {
+  const datePart = new Date().toISOString().slice(0, 10).replaceAll("-", "");
+  const randomPart = randomBytes(3).toString("hex").toUpperCase();
+  return `VO-${datePart}-${randomPart}`;
+}
+
+function normalizeAndSortItems(items: CartItemInput[]): CartItemInput[] {
+  const merged = new Map<string, number>();
+  for (const item of items) {
+    merged.set(item.productId, (merged.get(item.productId) ?? 0) + item.quantity);
+  }
+
+  return Array.from(merged.entries())
+    .map(([productId, quantity]) => ({ productId, quantity }))
+    .sort((a, b) => a.productId.localeCompare(b.productId));
+}
+
+export async function createCodOrder(params: {
+  userId: string;
+  items: CartItemInput[];
+  addressId?: string;
+  shippingAddress?: ShippingAddressInput;
+  saveAddress?: boolean;
+}): Promise<OrderWithDetails> {
+  const sortedItems = normalizeAndSortItems(params.items);
+  if (sortedItems.length === 0) {
+    throw new OrderCreationError(400, "Your cart is empty.");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    let resolvedAddress: ShippingAddressInput;
+
+    if (params.addressId) {
+      const saved = await tx.address.findUnique({
+        where: { id: params.addressId },
+      });
+      if (!saved || saved.userId !== params.userId) {
+        throw new OrderCreationError(
+          404,
+          "Selected shipping address was not found."
+        );
+      }
+      resolvedAddress = {
+        fullName: saved.fullName,
+        phone: saved.phone,
+        line1: saved.line1,
+        line2: saved.line2 ?? undefined,
+        city: saved.city,
+        state: saved.state,
+        postalCode: saved.postalCode,
+      };
+    } else if (params.shippingAddress) {
+      resolvedAddress = params.shippingAddress;
+      if (params.saveAddress) {
+        const existingCount = await tx.address.count({
+          where: { userId: params.userId },
+        });
+        await tx.address.create({
+          data: {
+            userId: params.userId,
+            fullName: resolvedAddress.fullName,
+            phone: resolvedAddress.phone,
+            line1: resolvedAddress.line1,
+            line2: resolvedAddress.line2 ?? null,
+            city: resolvedAddress.city,
+            state: resolvedAddress.state,
+            postalCode: resolvedAddress.postalCode,
+            isDefault: existingCount === 0,
+          },
+        });
+      }
+    } else {
+      throw new OrderCreationError(400, "Shipping address is required.");
+    }
+
+    // Atomically reserve stock for each item in deterministic productId order
+    for (const item of sortedItems) {
+      const updated = await tx.product.updateMany({
+        where: {
+          id: item.productId,
+          isActive: true,
+          stock: { gte: item.quantity },
+        },
+        data: {
+          stock: { decrement: item.quantity },
+        },
+      });
+
+      if (updated.count !== 1) {
+        const productInfo = await tx.product.findUnique({
+          where: { id: item.productId },
+          select: { name: true, isActive: true, stock: true },
+        });
+
+        if (!productInfo || !productInfo.isActive) {
+          throw new OrderCreationError(
+            409,
+            productInfo
+              ? `${productInfo.name} is no longer available.`
+              : "One of the selected products was not found."
+          );
+        }
+
+        throw new OrderCreationError(
+          409,
+          productInfo.stock <= 0
+            ? `${productInfo.name} is currently out of stock.`
+            : `Insufficient stock for ${productInfo.name}. Only ${productInfo.stock} available.`
+        );
+      }
+    }
+
+    const dbProducts = await tx.product.findMany({
+      where: {
+        id: { in: sortedItems.map((item) => item.productId) },
+      },
+      select: {
+        id: true,
+        name: true,
+        priceInPaise: true,
+      },
+    });
+
+    const productMap = new Map(dbProducts.map((p) => [p.id, p]));
+
+    let totalAmountInPaise = 0;
+    const orderItemsData = sortedItems.map((item) => {
+      const product = productMap.get(item.productId);
+      if (!product) {
+        throw new OrderCreationError(404, "Product record missing during checkout.");
+      }
+      const lineTotalInPaise = product.priceInPaise * item.quantity;
+      totalAmountInPaise += lineTotalInPaise;
+
+      return {
+        productId: product.id,
+        productNameSnapshot: product.name,
+        unitPriceInPaise: product.priceInPaise,
+        quantity: item.quantity,
+        lineTotalInPaise,
+      };
+    });
+
+    const order = await tx.order.create({
+      data: {
+        orderNumber: generateOrderNumber(),
+        userId: params.userId,
+        status: OrderStatus.PENDING,
+        paymentMethod: PaymentMethod.COD,
+        totalAmountInPaise,
+        shippingName: resolvedAddress.fullName,
+        shippingPhone: resolvedAddress.phone,
+        shippingLine1: resolvedAddress.line1,
+        shippingLine2: resolvedAddress.line2 ?? null,
+        shippingCity: resolvedAddress.city,
+        shippingState: resolvedAddress.state,
+        shippingPostalCode: resolvedAddress.postalCode,
+        items: {
+          create: orderItemsData,
+        },
+        payment: {
+          create: {
+            method: PaymentMethod.COD,
+            status: PaymentStatus.PENDING,
+            amountInPaise: totalAmountInPaise,
+          },
+        },
+      },
+      include: orderDetailInclude,
+    });
+
+    return order;
+  });
+}
+
+export async function getOrdersForUser(userId: string) {
+  return prisma.order.findMany({
+    where: { userId },
+    include: {
+      payment: true,
+      _count: {
+        select: { items: true },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export async function getAllOrders() {
+  return prisma.order.findMany({
+    include: {
+      payment: true,
+      user: {
+        select: { id: true, name: true, email: true },
+      },
+      _count: {
+        select: { items: true },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export async function getOrderById(orderId: string): Promise<OrderWithDetails | null> {
+  return prisma.order.findUnique({
+    where: { id: orderId },
+    include: orderDetailInclude,
+  });
+}
