@@ -6,13 +6,18 @@ import {
   type Prisma,
 } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import {
+  createRazorpayGatewayOrder,
+  RazorpayConfigurationError,
+  type GatewayOrderResult,
+} from "@/lib/razorpay";
 import type { CartItemInput } from "@/validators/cart";
 import type { ShippingAddressInput } from "@/validators/order";
 
 export class OrderCreationError extends Error {
-  readonly status: 400 | 404 | 409;
+  readonly status: 400 | 404 | 409 | 502 | 503;
 
-  constructor(status: 400 | 404 | 409, message: string) {
+  constructor(status: 400 | 404 | 409 | 502 | 503, message: string) {
     super(message);
     this.name = "OrderCreationError";
     this.status = status;
@@ -29,6 +34,12 @@ export const orderDetailInclude = {
 export type OrderWithDetails = Prisma.OrderGetPayload<{
   include: typeof orderDetailInclude;
 }>;
+
+export type GatewayOrderCreator = (params: {
+  amountInPaise: number;
+  receipt: string;
+  notes?: Record<string, string>;
+}) => Promise<GatewayOrderResult>;
 
 function generateOrderNumber(): string {
   const datePart = new Date().toISOString().slice(0, 10).replaceAll("-", "");
@@ -47,19 +58,59 @@ function normalizeAndSortItems(items: CartItemInput[]): CartItemInput[] {
     .sort((a, b) => a.productId.localeCompare(b.productId));
 }
 
-export async function createCodOrder(params: {
+async function compensateFailedGatewayOrder(orderId: string): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const cancelled = await tx.order.updateMany({
+      where: { id: orderId, status: OrderStatus.PENDING },
+      data: {
+        status: OrderStatus.CANCELLED,
+        cancelledAt: new Date(),
+        cancellationReason: "Razorpay gateway order creation failed",
+      },
+    });
+
+    if (cancelled.count !== 1) {
+      return;
+    }
+
+    const items = await tx.orderItem.findMany({
+      where: { orderId },
+      select: { productId: true, quantity: true },
+    });
+
+    const sorted = [...items].sort((a, b) =>
+      a.productId.localeCompare(b.productId)
+    );
+
+    for (const item of sorted) {
+      await tx.product.update({
+        where: { id: item.productId },
+        data: { stock: { increment: item.quantity } },
+      });
+    }
+
+    await tx.payment.updateMany({
+      where: { orderId, status: PaymentStatus.PENDING },
+      data: { status: PaymentStatus.FAILED },
+    });
+  });
+}
+
+export async function createOrder(params: {
   userId: string;
   items: CartItemInput[];
+  paymentMethod: PaymentMethod;
   addressId?: string;
   shippingAddress?: ShippingAddressInput;
   saveAddress?: boolean;
+  gatewayOrderCreator?: GatewayOrderCreator;
 }): Promise<OrderWithDetails> {
   const sortedItems = normalizeAndSortItems(params.items);
   if (sortedItems.length === 0) {
     throw new OrderCreationError(400, "Your cart is empty.");
   }
 
-  return prisma.$transaction(async (tx) => {
+  const createdOrder = await prisma.$transaction(async (tx) => {
     let resolvedAddress: ShippingAddressInput;
 
     if (params.addressId) {
@@ -173,12 +224,12 @@ export async function createCodOrder(params: {
       };
     });
 
-    const order = await tx.order.create({
+    return tx.order.create({
       data: {
         orderNumber: generateOrderNumber(),
         userId: params.userId,
         status: OrderStatus.PENDING,
-        paymentMethod: PaymentMethod.COD,
+        paymentMethod: params.paymentMethod,
         totalAmountInPaise,
         shippingName: resolvedAddress.fullName,
         shippingPhone: resolvedAddress.phone,
@@ -192,7 +243,7 @@ export async function createCodOrder(params: {
         },
         payment: {
           create: {
-            method: PaymentMethod.COD,
+            method: params.paymentMethod,
             status: PaymentStatus.PENDING,
             amountInPaise: totalAmountInPaise,
           },
@@ -200,8 +251,57 @@ export async function createCodOrder(params: {
       },
       include: orderDetailInclude,
     });
+  });
 
-    return order;
+  if (params.paymentMethod === PaymentMethod.COD) {
+    return createdOrder;
+  }
+
+  const createGateway =
+    params.gatewayOrderCreator ?? createRazorpayGatewayOrder;
+
+  let gatewayOrder: GatewayOrderResult;
+  try {
+    gatewayOrder = await createGateway({
+      amountInPaise: createdOrder.totalAmountInPaise,
+      receipt: createdOrder.orderNumber,
+      notes: {
+        orderId: createdOrder.id,
+        orderNumber: createdOrder.orderNumber,
+      },
+    });
+  } catch (error) {
+    await compensateFailedGatewayOrder(createdOrder.id);
+    if (error instanceof RazorpayConfigurationError) {
+      throw new OrderCreationError(503, error.message);
+    }
+    throw new OrderCreationError(
+      502,
+      "Unable to initialize Razorpay payment order. Please try again."
+    );
+  }
+
+  const updatedPayment = await prisma.payment.update({
+    where: { orderId: createdOrder.id },
+    data: { razorpayOrderId: gatewayOrder.id },
+  });
+
+  return {
+    ...createdOrder,
+    payment: updatedPayment,
+  };
+}
+
+export async function createCodOrder(params: {
+  userId: string;
+  items: CartItemInput[];
+  addressId?: string;
+  shippingAddress?: ShippingAddressInput;
+  saveAddress?: boolean;
+}): Promise<OrderWithDetails> {
+  return createOrder({
+    ...params,
+    paymentMethod: PaymentMethod.COD,
   });
 }
 

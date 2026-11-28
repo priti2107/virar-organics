@@ -1,8 +1,12 @@
-import { Role } from "@prisma/client";
+import { PaymentMethod, Role } from "@prisma/client";
 import { NextResponse } from "next/server";
+import {
+  getPublicRazorpayKeyId,
+  isRazorpayConfigured,
+} from "@/lib/razorpay";
 import { authErrorResponse, requireRole } from "@/lib/rbac";
 import {
-  createCodOrder,
+  createOrder,
   getAllOrders,
   getOrdersForUser,
   OrderCreationError,
@@ -54,23 +58,52 @@ export async function POST(request: Request) {
       );
     }
 
-    if (parsed.data.paymentMethod !== "COD") {
+    const method =
+      parsed.data.paymentMethod === "RAZORPAY"
+        ? PaymentMethod.RAZORPAY
+        : PaymentMethod.COD;
+
+    if (method === PaymentMethod.RAZORPAY && !isRazorpayConfigured()) {
       return NextResponse.json(
         {
           error:
-            "Razorpay online payment is not enabled yet. Please select Cash on Delivery (COD).",
+            "Razorpay TEST mode credentials are not configured on the server.",
         },
-        { status: 400 }
+        { status: 503 }
       );
     }
 
-    const order = await createCodOrder({
+    const order = await createOrder({
       userId: user.id,
       items: parsed.data.items,
+      paymentMethod: method,
       addressId: parsed.data.addressId,
       shippingAddress: parsed.data.shippingAddress,
       saveAddress: parsed.data.saveAddress,
     });
+
+    if (method === PaymentMethod.RAZORPAY) {
+      const publicKeyId = getPublicRazorpayKeyId();
+      if (!order.payment?.razorpayOrderId || !publicKeyId) {
+        return NextResponse.json(
+          { error: "Unable to prepare Razorpay checkout session." },
+          { status: 502 }
+        );
+      }
+
+      return NextResponse.json(
+        {
+          order,
+          razorpay: {
+            keyId: publicKeyId,
+            orderId: order.payment.razorpayOrderId,
+            amountInPaise: order.totalAmountInPaise,
+            currency: "INR",
+          },
+        },
+        { status: 201 }
+      );
+    }
 
     return NextResponse.json({ order }, { status: 201 });
   } catch (error) {

@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { CheckoutForm } from "@/components/store/CheckoutForm";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { isRazorpayConfigured } from "@/lib/razorpay";
 
 export const metadata: Metadata = {
   title: "Checkout | Virar Organics",
@@ -51,6 +52,8 @@ async function CheckoutContent() {
     <CheckoutForm
       savedAddresses={savedAddresses}
       customerName={user.name ?? ""}
+      customerEmail={user.email ?? ""}
+      razorpayEnabled={isRazorpayConfigured()}
     />
   );
 }

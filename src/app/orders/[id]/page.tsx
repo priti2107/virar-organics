@@ -74,10 +74,16 @@ async function OrderDetailContent({
           className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
         >
           <p className="font-semibold">
-            Order confirmed! Thank you for shopping with Virar Organics.
+            {order.status === "PAID"
+              ? "Payment confirmed! Your order is paid and being prepared."
+              : order.paymentMethod === "RAZORPAY"
+                ? "Order created. Awaiting final Razorpay confirmation."
+                : "Order confirmed! Thank you for shopping with Virar Organics."}
           </p>
           <p className="mt-1 text-xs text-emerald-800">
-            Reference {order.orderNumber} has been placed with Cash on Delivery.
+            {order.paymentMethod === "RAZORPAY" && order.status !== "PAID"
+              ? `Reference ${order.orderNumber}. Your order status will update to PAID automatically once Razorpay confirms the webhook.`
+              : `Reference ${order.orderNumber} (${order.paymentMethod}).`}
           </p>
         </div>
       )}

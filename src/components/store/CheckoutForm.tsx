@@ -22,11 +22,70 @@ export interface SavedAddressOption {
 interface CheckoutFormProps {
   savedAddresses: SavedAddressOption[];
   customerName: string;
+  customerEmail: string;
+  razorpayEnabled: boolean;
+}
+
+interface RazorpaySuccessResponse {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
+interface RazorpayInstance {
+  open: () => void;
+  on: (event: string, handler: (response: { error?: { description?: string } }) => void) => void;
+}
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: {
+      key: string;
+      amount: number;
+      currency: string;
+      name: string;
+      description: string;
+      order_id: string;
+      prefill?: { name?: string; email?: string; contact?: string };
+      theme?: { color?: string };
+      handler: (response: RazorpaySuccessResponse) => void;
+      modal?: { ondismiss?: () => void };
+    }) => RazorpayInstance;
+  }
+}
+
+function loadRazorpayCheckoutScript(): Promise<boolean> {
+  if (typeof window === "undefined") {
+    return Promise.resolve(false);
+  }
+  if (window.Razorpay) {
+    return Promise.resolve(true);
+  }
+
+  return new Promise((resolve) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://checkout.razorpay.com/v1/checkout.js"]'
+    );
+    if (existing) {
+      existing.addEventListener("load", () => resolve(true), { once: true });
+      existing.addEventListener("error", () => resolve(false), { once: true });
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
 }
 
 export function CheckoutForm({
   savedAddresses,
   customerName,
+  customerEmail,
+  razorpayEnabled,
 }: CheckoutFormProps) {
   const router = useRouter();
   const { items, isHydrated, clearCart } = useCart();
@@ -57,9 +116,10 @@ export function CheckoutForm({
   const [stateName, setStateName] = useState("Maharashtra");
   const [postalCode, setPostalCode] = useState("");
   const [saveAddress, setSaveAddress] = useState(true);
-  const [paymentMethod] = useState<"COD">("COD");
+  const [paymentMethod, setPaymentMethod] = useState<"COD" | "RAZORPAY">("COD");
 
   const [submitting, setSubmitting] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -153,6 +213,7 @@ export function CheckoutForm({
     submittingRef.current = true;
     setSubmitting(true);
     setSubmitError(null);
+    setStatusMessage(null);
 
     try {
       const payload =
@@ -185,7 +246,13 @@ export function CheckoutForm({
 
       const data = (await res.json()) as {
         error?: string;
-        order?: { id: string };
+        order?: { id: string; orderNumber: string; shippingName: string; shippingPhone: string };
+        razorpay?: {
+          keyId: string;
+          orderId: string;
+          amountInPaise: number;
+          currency: string;
+        };
       };
 
       if (!res.ok || !data.order) {
@@ -193,9 +260,81 @@ export function CheckoutForm({
         return;
       }
 
-      clearCart();
-      router.push(`/orders/${data.order.id}?placed=1`);
-      router.refresh();
+      if (paymentMethod === "COD") {
+        clearCart();
+        router.push(`/orders/${data.order.id}?placed=1`);
+        router.refresh();
+        return;
+      }
+
+      if (!data.razorpay) {
+        setSubmitError("Missing Razorpay payment session details.");
+        return;
+      }
+
+      const scriptLoaded = await loadRazorpayCheckoutScript();
+      if (!scriptLoaded || !window.Razorpay) {
+        setSubmitError(
+          "Unable to load Razorpay Checkout script. Your order has been saved as pending."
+        );
+        clearCart();
+        router.push(`/orders/${data.order.id}?placed=1`);
+        return;
+      }
+
+      const createdOrder = data.order;
+      const rzpDetails = data.razorpay;
+      setStatusMessage("Opening Razorpay TEST payment window...");
+
+      const rzp = new window.Razorpay({
+        key: rzpDetails.keyId,
+        amount: rzpDetails.amountInPaise,
+        currency: rzpDetails.currency,
+        name: "Virar Organics",
+        description: `Order ${createdOrder.orderNumber}`,
+        order_id: rzpDetails.orderId,
+        prefill: {
+          name: createdOrder.shippingName,
+          email: customerEmail,
+          contact: createdOrder.shippingPhone,
+        },
+        theme: { color: "#047857" },
+        handler: async (response) => {
+          setStatusMessage("Verifying payment signature...");
+          try {
+            await fetch("/api/payments/razorpay/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                orderId: createdOrder.id,
+                razorpayOrderId: response.razorpay_order_id,
+                razorpayPaymentId: response.razorpay_payment_id,
+                razorpaySignature: response.razorpay_signature,
+              }),
+            });
+          } finally {
+            clearCart();
+            router.push(`/orders/${createdOrder.id}?placed=1`);
+            router.refresh();
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            clearCart();
+            router.push(`/orders/${createdOrder.id}?placed=1`);
+            router.refresh();
+          },
+        },
+      });
+
+      rzp.on("payment.failed", (failedEvent) => {
+        setSubmitError(
+          failedEvent.error?.description ??
+            "Payment failed. You can review your order status on the order page."
+        );
+      });
+
+      rzp.open();
     } catch {
       setSubmitError("Network error while placing your order. Please try again.");
     } finally {
@@ -216,6 +355,15 @@ export function CheckoutForm({
             className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
           >
             {submitError ?? validationState.error}
+          </div>
+        )}
+
+        {statusMessage && (
+          <div
+            role="status"
+            className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+          >
+            {statusMessage}
           </div>
         )}
 
@@ -446,13 +594,19 @@ export function CheckoutForm({
           </h2>
 
           <div className="mt-4 space-y-3">
-            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-emerald-600 bg-emerald-50/40 p-4 text-sm">
+            <label
+              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 text-sm transition-colors ${
+                paymentMethod === "COD"
+                  ? "border-emerald-600 bg-emerald-50/40"
+                  : "border-zinc-200 hover:bg-zinc-50"
+              }`}
+            >
               <input
                 type="radio"
                 name="paymentMethod"
                 value="COD"
                 checked={paymentMethod === "COD"}
-                readOnly
+                onChange={() => setPaymentMethod("COD")}
                 className="mt-1 accent-emerald-700"
               />
               <div>
@@ -465,22 +619,34 @@ export function CheckoutForm({
               </div>
             </label>
 
-            <label className="flex cursor-not-allowed items-start gap-3 rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-sm opacity-65">
+            <label
+              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 text-sm transition-colors ${
+                paymentMethod === "RAZORPAY"
+                  ? "border-emerald-600 bg-emerald-50/40"
+                  : "border-zinc-200 hover:bg-zinc-50"
+              }`}
+            >
               <input
                 type="radio"
                 name="paymentMethod"
                 value="RAZORPAY"
-                disabled
-                className="mt-1"
+                checked={paymentMethod === "RAZORPAY"}
+                onChange={() => setPaymentMethod("RAZORPAY")}
+                className="mt-1 accent-emerald-700"
               />
               <div>
-                <p className="font-semibold text-zinc-700">
+                <p className="font-semibold text-zinc-900">
                   Razorpay Online Payment (Test Mode)
                 </p>
-                <p className="text-xs text-zinc-500">
-                  Online card/UPI checkout via Razorpay will be enabled in the
-                  next milestone. Please choose Cash on Delivery now.
+                <p className="text-zinc-600">
+                  Pay online via UPI, Card, or Netbanking in Razorpay TEST mode.
                 </p>
+                {!razorpayEnabled && (
+                  <p className="mt-1 text-xs text-amber-700">
+                    Note: Razorpay TEST keys are not configured in the server
+                    environment yet.
+                  </p>
+                )}
               </div>
             </label>
           </div>
@@ -533,7 +699,11 @@ export function CheckoutForm({
           disabled={submitting || Boolean(summary?.hasIssues)}
           className="mt-5 w-full rounded-md bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-600"
         >
-          {submitting ? "Placing order..." : "Place Order (Cash on Delivery)"}
+          {submitting
+            ? "Processing..."
+            : paymentMethod === "RAZORPAY"
+              ? "Pay Online with Razorpay"
+              : "Place Order (Cash on Delivery)"}
         </button>
 
         <Link
