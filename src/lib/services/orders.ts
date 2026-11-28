@@ -498,3 +498,87 @@ export async function updateOrderStatusByAdmin(params: {
     return { order: refreshed, stockRestored: false };
   });
 }
+
+export async function releaseExpiredRazorpayOrders(params?: {
+  expiryMinutes?: number;
+}): Promise<{ releasedCount: number; releasedOrderIds: string[] }> {
+  const expiryMinutes = params?.expiryMinutes ?? 30;
+  const cutoff = new Date(Date.now() - expiryMinutes * 60_000);
+
+  const candidates = await prisma.order.findMany({
+    where: {
+      paymentMethod: PaymentMethod.RAZORPAY,
+      status: OrderStatus.PENDING,
+      createdAt: { lt: cutoff },
+      payment: {
+        is: {
+          status: { in: [PaymentStatus.PENDING, PaymentStatus.FAILED] },
+        },
+      },
+    },
+    select: { id: true },
+  });
+
+  const releasedOrderIds: string[] = [];
+
+  for (const candidate of candidates) {
+    const released = await prisma.$transaction(async (tx) => {
+      const updated = await tx.order.updateMany({
+        where: {
+          id: candidate.id,
+          status: OrderStatus.PENDING,
+          paymentMethod: PaymentMethod.RAZORPAY,
+          payment: {
+            is: {
+              status: { in: [PaymentStatus.PENDING, PaymentStatus.FAILED] },
+            },
+          },
+        },
+        data: {
+          status: OrderStatus.CANCELLED,
+          cancelledAt: new Date(),
+          cancellationReason: `Expired unpaid Razorpay checkout after ${expiryMinutes} minutes`,
+        },
+      });
+
+      if (updated.count !== 1) {
+        return false;
+      }
+
+      const items = await tx.orderItem.findMany({
+        where: { orderId: candidate.id },
+        select: { productId: true, quantity: true },
+      });
+
+      const sortedItems = [...items].sort((a, b) =>
+        a.productId.localeCompare(b.productId)
+      );
+
+      for (const item of sortedItems) {
+        await tx.product.update({
+          where: { id: item.productId },
+          data: { stock: { increment: item.quantity } },
+        });
+      }
+
+      await tx.payment.updateMany({
+        where: {
+          orderId: candidate.id,
+          status: { in: [PaymentStatus.PENDING, PaymentStatus.AUTHORIZED] },
+        },
+        data: { status: PaymentStatus.FAILED },
+      });
+
+      return true;
+    });
+
+    if (released) {
+      releasedOrderIds.push(candidate.id);
+    }
+  }
+
+  return {
+    releasedCount: releasedOrderIds.length,
+    releasedOrderIds,
+  };
+}

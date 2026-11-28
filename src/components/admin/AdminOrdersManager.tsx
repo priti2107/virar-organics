@@ -33,8 +33,54 @@ export function AdminOrdersManager({
 }) {
   const [orders, setOrders] = useState<AdminOrderRow[]>(initialOrders);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [releasingExpired, setReleasingExpired] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  async function handleReleaseExpired() {
+    setError(null);
+    setNotice(null);
+    setReleasingExpired(true);
+
+    try {
+      const res = await fetch("/api/admin/orders/release-expired", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expiryMinutes: 30 }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        releasedCount?: number;
+        releasedOrderIds?: string[];
+      };
+
+      if (!res.ok) {
+        setError(data.error ?? "Failed to release expired orders.");
+        return;
+      }
+
+      const releasedSet = new Set(data.releasedOrderIds ?? []);
+      if (releasedSet.size > 0) {
+        setOrders((prev) =>
+          prev.map((row) =>
+            releasedSet.has(row.id)
+              ? { ...row, status: "CANCELLED", paymentStatus: "FAILED" }
+              : row
+          )
+        );
+      }
+
+      setNotice(
+        data.releasedCount && data.releasedCount > 0
+          ? `Released ${data.releasedCount} expired unpaid Razorpay order(s) and restored stock.`
+          : "No expired unpaid Razorpay orders (>30 min) found."
+      );
+    } catch {
+      setError("Network error while releasing expired orders.");
+    } finally {
+      setReleasingExpired(false);
+    }
+  }
 
   async function handleStatusChange(order: AdminOrderRow, nextStatus: OrderStatus) {
     setError(null);
@@ -88,14 +134,27 @@ export function AdminOrdersManager({
 
   return (
     <div className="space-y-6">
-      <div className="border-b border-zinc-200 pb-4">
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
-          Orders Management
-        </h1>
-        <p className="mt-1 text-sm text-zinc-600">
-          Review customer orders, advance fulfilment status, or cancel orders
-          with atomic stock restoration.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-200 pb-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
+            Orders Management
+          </h1>
+          <p className="mt-1 text-sm text-zinc-600">
+            Review customer orders, advance fulfilment status, or cancel orders
+            with atomic stock restoration.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          disabled={releasingExpired}
+          onClick={handleReleaseExpired}
+          className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+        >
+          {releasingExpired
+            ? "Releasing..."
+            : "Release Expired Unpaid Orders (>30m)"}
+        </button>
       </div>
 
       {error && (
