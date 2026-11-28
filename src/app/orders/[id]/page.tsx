@@ -88,75 +88,83 @@ async function OrderDetailContent({
         </div>
       )}
 
-      <div className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-zinc-200 bg-white p-6">
+      <div className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-stone-200/90 bg-white p-6 shadow-2xs">
         <div className="space-y-1">
-          <p className="text-xs font-medium tracking-wide text-zinc-500 uppercase">
+          <p className="text-xs font-semibold tracking-wider text-stone-500 uppercase">
             Order Number
           </p>
-          <h1 className="text-2xl font-bold text-zinc-900">
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900">
             {order.orderNumber}
           </h1>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-stone-500">
             Order ID: {order.id} · Placed on{" "}
             {order.createdAt.toLocaleString("en-IN")}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+          <span
+            className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+              order.status === "PAID" || order.status === "DELIVERED"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                : order.status === "CANCELLED"
+                  ? "border-red-200 bg-red-50 text-red-700"
+                  : "border-amber-200 bg-amber-50 text-amber-800"
+            }`}
+          >
             Status: {order.status}
           </span>
-          <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-medium text-zinc-700">
+          <span className="rounded-full border border-stone-200 bg-stone-100 px-3 py-1 text-xs font-medium text-stone-700">
             Payment: {order.paymentMethod} ({order.payment?.status ?? "PENDING"})
           </span>
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-        <div className="rounded-xl border border-zinc-200 bg-white p-6 md:col-span-2">
-          <h2 className="text-base font-semibold text-zinc-900">Order Items</h2>
-          <div className="mt-4 divide-y divide-zinc-200">
+        <div className="rounded-2xl border border-stone-200/90 bg-white p-6 shadow-2xs md:col-span-2">
+          <h2 className="text-base font-bold text-stone-900">Order Items</h2>
+          <div className="mt-4 divide-y divide-stone-100">
             {order.items.map((item) => (
               <div
                 key={item.id}
                 className="flex items-center justify-between gap-4 py-3 text-sm"
               >
                 <div>
-                  <p className="font-medium text-zinc-900">
+                  <p className="font-semibold text-stone-900">
                     {item.productNameSnapshot}
                   </p>
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-xs text-stone-500">
                     {formatPaiseToINR(item.unitPriceInPaise)} × {item.quantity}
                   </p>
                 </div>
-                <span className="font-semibold text-zinc-900">
+                <span className="font-semibold text-stone-900">
                   {formatPaiseToINR(item.lineTotalInPaise)}
                 </span>
               </div>
             ))}
           </div>
 
-          <div className="mt-4 flex items-center justify-between border-t border-zinc-200 pt-4">
-            <span className="text-base font-semibold text-zinc-900">Total</span>
-            <span className="text-lg font-bold text-zinc-900">
+          <div className="mt-4 flex items-center justify-between border-t border-stone-200 pt-4">
+            <span className="text-base font-semibold text-stone-900">Total</span>
+            <span className="text-xl font-bold text-stone-900">
               {formatPaiseToINR(order.totalAmountInPaise)}
             </span>
           </div>
         </div>
 
-        <div className="h-fit rounded-xl border border-zinc-200 bg-zinc-50 p-6">
-          <h2 className="text-base font-semibold text-zinc-900">
+        <div className="h-fit rounded-2xl border border-stone-200/90 bg-white p-6 shadow-2xs">
+          <h2 className="text-base font-bold text-stone-900">
             Shipping Address
           </h2>
-          <div className="mt-3 space-y-1 text-sm text-zinc-700">
-            <p className="font-medium text-zinc-900">{order.shippingName}</p>
+          <div className="mt-3 space-y-1 text-sm text-stone-700">
+            <p className="font-semibold text-stone-900">{order.shippingName}</p>
             <p>{order.shippingLine1}</p>
             {order.shippingLine2 ? <p>{order.shippingLine2}</p> : null}
             <p>
               {order.shippingCity}, {order.shippingState} -{" "}
               {order.shippingPostalCode}
             </p>
-            <p className="pt-1 text-xs text-zinc-600">
+            <p className="pt-1 text-xs text-stone-500">
               Phone: {order.shippingPhone}
             </p>
           </div>
@@ -166,13 +174,13 @@ async function OrderDetailContent({
       <div className="flex flex-wrap gap-3">
         <Link
           href="/orders"
-          className="rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+          className="rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
         >
           ← Back to My Orders
         </Link>
         <Link
           href="/"
-          className="rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800"
+          className="rounded-xl bg-emerald-800 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
         >
           Continue shopping
         </Link>
@@ -189,10 +197,10 @@ export default function OrderDetailPage({
   searchParams: Promise<{ placed?: string | string[] }>;
 }) {
   return (
-    <section className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+    <section className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
       <Suspense
         fallback={
-          <div className="h-80 animate-pulse rounded-xl border border-zinc-200 bg-zinc-50" />
+          <div className="h-80 animate-pulse rounded-2xl border border-stone-200 bg-white/80" />
         }
       >
         <OrderDetailContent params={params} searchParams={searchParams} />

@@ -252,10 +252,10 @@ export function AdminProductsManager({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-200 pb-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900">
             Products Management
           </h1>
-          <p className="mt-1 text-sm text-zinc-600">
+          <p className="mt-1 text-sm text-stone-600">
             Create products, adjust inventory stock, and manage visibility.
           </p>
         </div>
@@ -270,7 +270,7 @@ export function AdminProductsManager({
               setShowCreateForm(true);
             }
           }}
-          className="rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800"
+          className="rounded-xl bg-emerald-800 px-4 py-2 text-sm font-semibold text-white shadow-2xs transition-colors hover:bg-emerald-900"
         >
           {showCreateForm && !editingId ? "Close Form" : "+ Add Product"}
         </button>
@@ -279,7 +279,7 @@ export function AdminProductsManager({
       {error && (
         <div
           role="alert"
-          className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
         >
           {error}
         </div>
@@ -288,7 +288,7 @@ export function AdminProductsManager({
       {notice && (
         <div
           role="status"
-          className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
         >
           {notice}
         </div>
@@ -297,10 +297,10 @@ export function AdminProductsManager({
       {showCreateForm && (
         <form
           onSubmit={handleSaveProduct}
-          className="space-y-4 rounded-xl border border-zinc-200 bg-white p-6"
+          className="space-y-4 rounded-2xl border border-stone-200/90 bg-white p-6 shadow-2xs"
         >
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-zinc-900">
+            <h2 className="text-lg font-bold text-stone-900">
               {editingId ? "Edit Product" : "Add New Product"}
             </h2>
             <button
@@ -309,7 +309,7 @@ export function AdminProductsManager({
                 resetForm();
                 setShowCreateForm(false);
               }}
-              className="text-sm text-zinc-600 hover:underline"
+              className="text-sm font-medium text-stone-600 hover:underline"
             >
               Cancel
             </button>
@@ -317,7 +317,7 @@ export function AdminProductsManager({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-zinc-700">
+              <label className="block text-sm font-medium text-stone-700">
                 Product Name
               </label>
               <input
@@ -331,12 +331,12 @@ export function AdminProductsManager({
                     setSlug(slugifyName(e.target.value));
                   }
                 }}
-                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-stone-300 bg-stone-50/40 px-3 py-2 text-sm focus:border-emerald-700 focus:bg-white focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-zinc-700">
+              <label className="block text-sm font-medium text-stone-700">
                 Slug
               </label>
               <input
@@ -344,20 +344,20 @@ export function AdminProductsManager({
                 required
                 value={slug}
                 onChange={(e) => setSlug(e.target.value)}
-                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-stone-300 bg-stone-50/40 px-3 py-2 text-sm focus:border-emerald-700 focus:bg-white focus:outline-none"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
             <div>
-              <label className="block text-sm font-medium text-zinc-700">
+              <label className="block text-sm font-medium text-stone-700">
                 Category
               </label>
               <select
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
-                className="mt-1 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
               >
                 {categories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
@@ -368,7 +368,7 @@ export function AdminProductsManager({
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-zinc-700">
+              <label className="block text-sm font-medium text-stone-700">
                 Price (INR ₹)
               </label>
               <input
@@ -378,12 +378,12 @@ export function AdminProductsManager({
                 required
                 value={priceInRupees}
                 onChange={(e) => setPriceInRupees(e.target.value)}
-                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-stone-300 bg-stone-50/40 px-3 py-2 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-zinc-700">
+              <label className="block text-sm font-medium text-stone-700">
                 Unit
               </label>
               <input
@@ -392,12 +392,12 @@ export function AdminProductsManager({
                 value={unit}
                 onChange={(e) => setUnit(e.target.value)}
                 placeholder="1 kg"
-                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-stone-300 bg-stone-50/40 px-3 py-2 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-zinc-700">
+              <label className="block text-sm font-medium text-stone-700">
                 Stock
               </label>
               <input
@@ -407,13 +407,13 @@ export function AdminProductsManager({
                 required
                 value={stock}
                 onChange={(e) => setStock(e.target.value)}
-                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-stone-300 bg-stone-50/40 px-3 py-2 text-sm"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-zinc-700">
+            <label className="block text-sm font-medium text-stone-700">
               Description
             </label>
             <textarea
@@ -422,13 +422,13 @@ export function AdminProductsManager({
               minLength={5}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-stone-300 bg-stone-50/40 px-3 py-2 text-sm"
             />
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-zinc-700">
+              <label className="block text-sm font-medium text-stone-700">
                 Image URL (optional)
               </label>
               <input
@@ -436,17 +436,17 @@ export function AdminProductsManager({
                 value={imageUrl}
                 onChange={(e) => setImageUrl(e.target.value)}
                 placeholder="https://... or /images/..."
-                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-stone-300 bg-stone-50/40 px-3 py-2 text-sm"
               />
             </div>
 
             <div className="flex items-end pb-2">
-              <label className="flex items-center gap-2 text-sm text-zinc-700">
+              <label className="flex items-center gap-2 text-sm text-stone-700">
                 <input
                   type="checkbox"
                   checked={isActive}
                   onChange={(e) => setIsActive(e.target.checked)}
-                  className="accent-emerald-700"
+                  className="accent-emerald-800"
                 />
                 Active (visible in storefront)
               </label>
@@ -456,7 +456,7 @@ export function AdminProductsManager({
           <button
             type="submit"
             disabled={savingForm}
-            className="rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-60"
+            className="rounded-xl bg-emerald-800 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-900 disabled:opacity-60"
           >
             {savingForm
               ? "Saving..."
@@ -467,19 +467,19 @@ export function AdminProductsManager({
         </form>
       )}
 
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-3 rounded-2xl border border-stone-200/90 bg-white p-4 shadow-2xs">
         <input
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search products..."
-          className="min-w-52 flex-1 rounded-md border border-zinc-300 px-3 py-2 text-sm"
+          className="min-w-52 flex-1 rounded-xl border border-stone-300 bg-stone-50/40 px-3.5 py-2 text-sm"
         />
 
         <select
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
-          className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm"
+          className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
         >
           <option value="">All categories</option>
           {categories.map((cat) => (
@@ -494,7 +494,7 @@ export function AdminProductsManager({
           onChange={(e) =>
             setStatusFilter(e.target.value as "all" | "active" | "inactive")
           }
-          className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm"
+          className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
         >
           <option value="all">All statuses</option>
           <option value="active">Active only</option>
@@ -502,34 +502,34 @@ export function AdminProductsManager({
         </select>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
-        <table className="min-w-full divide-y divide-zinc-200 text-left text-sm">
-          <thead className="bg-zinc-50 text-xs font-semibold text-zinc-600 uppercase">
+      <div className="overflow-x-auto rounded-2xl border border-stone-200/90 bg-white shadow-2xs">
+        <table className="min-w-full divide-y divide-stone-200 text-left text-sm">
+          <thead className="bg-stone-50/80 text-xs font-semibold tracking-wider text-stone-600 uppercase">
             <tr>
-              <th className="px-4 py-3">Product</th>
-              <th className="px-4 py-3">Category</th>
-              <th className="px-4 py-3">Price</th>
-              <th className="px-4 py-3">Stock</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3 text-right">Actions</th>
+              <th className="px-4 py-3.5">Product</th>
+              <th className="px-4 py-3.5">Category</th>
+              <th className="px-4 py-3.5">Price</th>
+              <th className="px-4 py-3.5">Stock</th>
+              <th className="px-4 py-3.5">Status</th>
+              <th className="px-4 py-3.5 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-200">
+          <tbody className="divide-y divide-stone-100">
             {filteredProducts.map((product) => (
-              <tr key={product.id}>
-                <td className="px-4 py-3">
-                  <p className="font-medium text-zinc-900">{product.name}</p>
-                  <p className="text-xs text-zinc-500">
+              <tr key={product.id} className="hover:bg-stone-50/50">
+                <td className="px-4 py-3.5">
+                  <p className="font-semibold text-stone-900">{product.name}</p>
+                  <p className="text-xs text-stone-500">
                     {product.slug} · {product.unit}
                   </p>
                 </td>
-                <td className="px-4 py-3 text-zinc-700">
+                <td className="px-4 py-3.5 text-stone-700">
                   {product.category.name}
                 </td>
-                <td className="px-4 py-3 font-medium text-zinc-900">
+                <td className="px-4 py-3.5 font-semibold text-stone-900">
                   {formatPaiseToINR(product.priceInPaise)}
                 </td>
-                <td className="px-4 py-3">
+                <td className="px-4 py-3.5">
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
@@ -537,11 +537,11 @@ export function AdminProductsManager({
                       onClick={() =>
                         handleQuickStockUpdate(product, product.stock - 1)
                       }
-                      className="rounded border border-zinc-300 px-2 py-0.5 text-xs hover:bg-zinc-100 disabled:opacity-40"
+                      className="rounded-lg border border-stone-300 px-2 py-0.5 text-xs font-semibold hover:bg-stone-100 disabled:opacity-40"
                     >
                       -
                     </button>
-                    <span className="min-w-7 text-center font-medium">
+                    <span className="min-w-7 text-center font-semibold">
                       {product.stock}
                     </span>
                     <button
@@ -550,29 +550,29 @@ export function AdminProductsManager({
                       onClick={() =>
                         handleQuickStockUpdate(product, product.stock + 1)
                       }
-                      className="rounded border border-zinc-300 px-2 py-0.5 text-xs hover:bg-zinc-100 disabled:opacity-40"
+                      className="rounded-lg border border-stone-300 px-2 py-0.5 text-xs font-semibold hover:bg-stone-100 disabled:opacity-40"
                     >
                       +
                     </button>
                   </div>
                 </td>
-                <td className="px-4 py-3">
+                <td className="px-4 py-3.5">
                   <span
-                    className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                    className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                       product.isActive
-                        ? "bg-emerald-50 text-emerald-800"
-                        : "bg-zinc-100 text-zinc-600"
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                        : "border-stone-200 bg-stone-100 text-stone-600"
                     }`}
                   >
                     {product.isActive ? "Active" : "Inactive"}
                   </span>
                 </td>
-                <td className="px-4 py-3 text-right">
+                <td className="px-4 py-3.5 text-right">
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => startEdit(product)}
-                      className="rounded border border-zinc-300 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                      className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-100"
                     >
                       Edit
                     </button>
@@ -580,7 +580,7 @@ export function AdminProductsManager({
                       type="button"
                       disabled={busyId === product.id}
                       onClick={() => handleToggleActive(product)}
-                      className="rounded border border-zinc-300 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                      className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-100 disabled:opacity-50"
                     >
                       {product.isActive ? "Deactivate" : "Activate"}
                     </button>
@@ -588,7 +588,7 @@ export function AdminProductsManager({
                       type="button"
                       disabled={busyId === product.id}
                       onClick={() => handleDeleteOrDeactivate(product)}
-                      className="rounded border border-red-200 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                      className="rounded-lg border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50"
                     >
                       Remove
                     </button>

@@ -134,12 +134,12 @@ export function AdminOrdersManager({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-200 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200 pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900">
             Orders Management
           </h1>
-          <p className="mt-1 text-sm text-zinc-600">
+          <p className="mt-1 text-sm text-stone-600">
             Review customer orders, advance fulfilment status, or cancel orders
             with atomic stock restoration.
           </p>
@@ -149,7 +149,7 @@ export function AdminOrdersManager({
           type="button"
           disabled={releasingExpired}
           onClick={handleReleaseExpired}
-          className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+          className="rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-50 disabled:opacity-50"
         >
           {releasingExpired
             ? "Releasing..."
@@ -160,7 +160,7 @@ export function AdminOrdersManager({
       {error && (
         <div
           role="alert"
-          className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
         >
           {error}
         </div>
@@ -169,77 +169,77 @@ export function AdminOrdersManager({
       {notice && (
         <div
           role="status"
-          className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
         >
           {notice}
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
-        <table className="min-w-full divide-y divide-zinc-200 text-left text-sm">
-          <thead className="bg-zinc-50 text-xs font-semibold text-zinc-600 uppercase">
+      <div className="overflow-x-auto rounded-2xl border border-stone-200/90 bg-white shadow-2xs">
+        <table className="min-w-full divide-y divide-stone-200 text-left text-sm">
+          <thead className="bg-stone-50/80 text-xs font-semibold tracking-wider text-stone-600 uppercase">
             <tr>
-              <th className="px-4 py-3">Order</th>
-              <th className="px-4 py-3">Customer</th>
-              <th className="px-4 py-3">Date</th>
-              <th className="px-4 py-3">Amount</th>
-              <th className="px-4 py-3">Payment</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3 text-right">Update</th>
+              <th className="px-4 py-3.5">Order</th>
+              <th className="px-4 py-3.5">Customer</th>
+              <th className="px-4 py-3.5">Date</th>
+              <th className="px-4 py-3.5">Amount</th>
+              <th className="px-4 py-3.5">Payment</th>
+              <th className="px-4 py-3.5">Status</th>
+              <th className="px-4 py-3.5 text-right">Update</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-200">
+          <tbody className="divide-y divide-stone-100">
             {orders.map((order) => {
               const allowedNext = NEXT_STATUS_OPTIONS[order.status];
               return (
-                <tr key={order.id}>
-                  <td className="px-4 py-3">
+                <tr key={order.id} className="hover:bg-stone-50/50">
+                  <td className="px-4 py-3.5">
                     <Link
                       href={`/orders/${order.id}`}
                       className="font-semibold text-emerald-800 hover:underline"
                     >
                       {order.orderNumber}
                     </Link>
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-xs text-stone-500">
                       {order.itemCount} {order.itemCount === 1 ? "item" : "items"}
                     </p>
                   </td>
-                  <td className="px-4 py-3">
-                    <p className="font-medium text-zinc-900">
+                  <td className="px-4 py-3.5">
+                    <p className="font-medium text-stone-900">
                       {order.customerName}
                     </p>
-                    <p className="text-xs text-zinc-500">{order.customerEmail}</p>
+                    <p className="text-xs text-stone-500">{order.customerEmail}</p>
                   </td>
-                  <td className="px-4 py-3 text-xs text-zinc-600">
+                  <td className="px-4 py-3.5 text-xs text-stone-600">
                     {new Date(order.createdAt).toLocaleDateString("en-IN", {
                       year: "numeric",
                       month: "short",
                       day: "numeric",
                     })}
                   </td>
-                  <td className="px-4 py-3 font-medium text-zinc-900">
+                  <td className="px-4 py-3.5 font-semibold text-stone-900">
                     {formatPaiseToINR(order.totalAmountInPaise)}
                   </td>
-                  <td className="px-4 py-3 text-xs text-zinc-700">
-                    <span className="font-medium">{order.paymentMethod}</span> ·{" "}
+                  <td className="px-4 py-3.5 text-xs text-stone-700">
+                    <span className="font-semibold">{order.paymentMethod}</span> ·{" "}
                     {order.paymentStatus}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3.5">
                     <span
-                      className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                      className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                         order.status === "CANCELLED"
-                          ? "bg-red-50 text-red-700"
-                          : order.status === "DELIVERED"
-                            ? "bg-emerald-100 text-emerald-900"
-                            : "bg-emerald-50 text-emerald-800"
+                          ? "border-red-200 bg-red-50 text-red-700"
+                          : order.status === "DELIVERED" || order.status === "PAID"
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                            : "border-amber-200 bg-amber-50 text-amber-800"
                       }`}
                     >
                       {order.status}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3.5 text-right">
                     {allowedNext.length === 0 ? (
-                      <span className="text-xs text-zinc-400">Terminal</span>
+                      <span className="text-xs text-stone-400">Terminal</span>
                     ) : (
                       <div className="flex flex-wrap justify-end gap-1.5">
                         {allowedNext.map((nextStatus) => (
@@ -248,10 +248,10 @@ export function AdminOrdersManager({
                             type="button"
                             disabled={busyId === order.id}
                             onClick={() => handleStatusChange(order, nextStatus)}
-                            className={`rounded border px-2.5 py-1 text-xs font-medium disabled:opacity-50 ${
+                            className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50 ${
                               nextStatus === "CANCELLED"
                                 ? "border-red-200 text-red-700 hover:bg-red-50"
-                                : "border-zinc-300 text-zinc-700 hover:bg-zinc-50"
+                                : "border-stone-300 text-stone-700 hover:bg-stone-100"
                             }`}
                           >
                             {nextStatus === "CANCELLED" ? "Cancel" : nextStatus}

@@ -107,23 +107,87 @@ export default function HomePage({
   searchParams: Promise<{ q?: string | string[]; category?: string | string[] }>;
 }) {
   return (
-    <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div className="mb-8 space-y-2 border-b border-zinc-200 pb-6">
-        <span className="inline-block rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium tracking-wide text-emerald-800 uppercase">
-          Virar Organics Store
-        </span>
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-900 sm:text-3xl">
-          Farm-Fresh Certified Organic Staples
-        </h1>
-        <p className="max-w-2xl text-sm text-zinc-600 sm:text-base">
-          Unpolished grains, wood-pressed oils, single-origin spices, and raw
-          natural sweeteners sourced directly from trusted organic growers.
-        </p>
-      </div>
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+      <section className="relative overflow-hidden rounded-3xl border border-emerald-900/10 bg-gradient-to-br from-[#F3F8F1] via-[#FAF9F5] to-[#EFECE3] p-6 shadow-xs sm:p-10 lg:p-12">
+        <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
+          <div className="space-y-6 lg:col-span-7">
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-800/15 bg-white/80 px-3.5 py-1 text-xs font-semibold tracking-wider text-emerald-900 uppercase shadow-2xs backdrop-blur-xs">
+              <span className="h-2 w-2 rounded-full bg-emerald-600" />
+              Direct From Certified Farms
+            </div>
 
-      <Suspense fallback={<CatalogSkeleton />}>
-        <StorefrontCatalog searchParams={searchParams} />
-      </Suspense>
-    </section>
+            <div className="space-y-3">
+              <h1 className="text-3xl font-bold tracking-tight text-stone-900 sm:text-5xl sm:leading-[1.1]">
+                Pure Food.{" "}
+                <span className="text-emerald-800">Naturally Better.</span>
+              </h1>
+              <p className="max-w-xl text-base leading-relaxed text-stone-600 sm:text-lg">
+                Unpolished heirloom grains, slow wood-pressed oils, vibrant
+                single-origin spices, and raw forest sweeteners crafted for
+                everyday kitchens.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <a
+                href="#catalog"
+                className="inline-flex items-center justify-center rounded-full bg-emerald-800 px-6 py-3 text-sm font-semibold text-white shadow-xs transition-all hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              >
+                Shop Now
+              </a>
+              <Link
+                href="/bulk-enquiry"
+                className="inline-flex items-center justify-center rounded-full border border-stone-300 bg-white/90 px-6 py-3 text-sm font-semibold text-stone-800 transition-colors hover:border-emerald-800/40 hover:bg-emerald-50/70 hover:text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              >
+                Bulk Enquiry
+              </Link>
+            </div>
+
+            <dl className="grid grid-cols-3 gap-4 border-t border-stone-200/80 pt-5 text-xs sm:text-sm">
+              <div>
+                <dt className="font-semibold text-stone-900">100% Traceable</dt>
+                <dd className="text-stone-500">Single-origin harvests</dd>
+              </div>
+              <div>
+                <dt className="font-semibold text-stone-900">Wood-Pressed</dt>
+                <dd className="text-stone-500">Cold-extracted oils</dd>
+              </div>
+              <div>
+                <dt className="font-semibold text-stone-900">Zero Additives</dt>
+                <dd className="text-stone-500">Minimal processing</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div className="lg:col-span-5">
+            <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-stone-200/80 bg-stone-100 shadow-md lg:aspect-[5/4]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/hero-organics.jpg"
+                alt="Freshly harvested organic grains, wood-pressed oils, golden turmeric, and raw forest honey from Virar Organics"
+                className="h-full w-full object-cover"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="catalog" className="mt-12 scroll-mt-24">
+        <div className="mb-6 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="text-xl font-bold tracking-tight text-stone-900 sm:text-2xl">
+              Explore Our Pantry
+            </h2>
+            <p className="text-sm text-stone-600">
+              Search by staple or filter across our curated organic categories.
+            </p>
+          </div>
+        </div>
+
+        <Suspense fallback={<CatalogSkeleton />}>
+          <StorefrontCatalog searchParams={searchParams} />
+        </Suspense>
+      </section>
+    </div>
   );
 }

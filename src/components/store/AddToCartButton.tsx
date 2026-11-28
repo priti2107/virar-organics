@@ -48,17 +48,17 @@ export function AddToCartButton({
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-3">
           {!isOutOfStock && (
-            <div className="flex items-center rounded-md border border-zinc-300">
+            <div className="inline-flex items-center rounded-xl border border-stone-300 bg-white">
               <button
                 type="button"
                 aria-label="Decrease quantity"
                 onClick={() => setSelectedQty((q) => Math.max(1, q - 1))}
                 disabled={selectedQty <= 1}
-                className="px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-40"
+                className="px-3.5 py-2.5 text-sm font-semibold text-stone-700 transition-colors hover:bg-stone-100 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
               >
-                -
+                −
               </button>
-              <span className="min-w-10 px-2 text-center text-sm font-medium text-zinc-900">
+              <span className="min-w-10 px-2 text-center text-sm font-semibold text-stone-900">
                 {selectedQty}
               </span>
               <button
@@ -68,7 +68,7 @@ export function AddToCartButton({
                   setSelectedQty((q) => Math.min(stock, q + 1))
                 }
                 disabled={selectedQty >= stock}
-                className="px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-40"
+                className="px-3.5 py-2.5 text-sm font-semibold text-stone-700 transition-colors hover:bg-stone-100 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
               >
                 +
               </button>
@@ -79,7 +79,7 @@ export function AddToCartButton({
             type="button"
             onClick={handleAdd}
             disabled={isOutOfStock || maxReached}
-            className="rounded-md bg-emerald-700 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-600"
+            className="flex-1 rounded-xl bg-emerald-800 px-6 py-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-emerald-900 disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-500 sm:flex-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
           >
             {isOutOfStock
               ? "Out of stock"
@@ -92,8 +92,8 @@ export function AddToCartButton({
         {feedback && (
           <p
             role="status"
-            className={`text-xs font-medium ${
-              feedback.type === "error" ? "text-red-600" : "text-emerald-700"
+            className={`text-xs font-semibold ${
+              feedback.type === "error" ? "text-red-600" : "text-emerald-800"
             }`}
           >
             {feedback.text}
@@ -109,7 +109,7 @@ export function AddToCartButton({
         type="button"
         onClick={handleAdd}
         disabled={isOutOfStock || maxReached}
-        className="rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-500"
+        className="rounded-lg bg-emerald-800 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-900 disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
       >
         {isOutOfStock
           ? "Out of stock"

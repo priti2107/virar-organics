@@ -1,8 +1,13 @@
+"use client";
+
+import { useState } from "react";
+
 interface ProductImageProps {
   name: string;
   imageUrl: string | null;
   categoryName: string;
-  size?: "card" | "detail";
+  size?: "card" | "detail" | "thumb";
+  className?: string;
 }
 
 export function ProductImage({
@@ -10,19 +15,29 @@ export function ProductImage({
   imageUrl,
   categoryName,
   size = "card",
+  className = "",
 }: ProductImageProps) {
-  const heightClass = size === "detail" ? "h-72 sm:h-96" : "h-48";
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showImage = Boolean(imageUrl && failedSrc !== imageUrl);
 
-  if (imageUrl) {
+  const containerDimensions =
+    size === "thumb"
+      ? "h-20 w-20 rounded-xl"
+      : size === "detail"
+        ? "aspect-[4/3] w-full rounded-2xl"
+        : "aspect-[4/3] w-full rounded-xl";
+
+  if (showImage && imageUrl) {
     return (
       <div
-        className={`overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50 ${heightClass}`}
+        className={`overflow-hidden border border-stone-200/80 bg-stone-100 ${containerDimensions} ${className}`}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={imageUrl}
           alt={name}
-          className="h-full w-full object-cover"
+          onError={() => setFailedSrc(imageUrl)}
+          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
         />
       </div>
     );
@@ -30,7 +45,7 @@ export function ProductImage({
 
   return (
     <div
-      className={`flex flex-col items-center justify-center rounded-lg border border-emerald-100 bg-emerald-50/60 px-4 text-center ${heightClass}`}
+      className={`flex flex-col items-center justify-center border border-emerald-100 bg-gradient-to-br from-emerald-50/80 to-stone-100 px-3 text-center ${containerDimensions} ${className}`}
     >
       <svg
         aria-hidden="true"
@@ -38,7 +53,7 @@ export function ProductImage({
         fill="none"
         stroke="currentColor"
         strokeWidth="1.5"
-        className="mb-2 h-10 w-10 text-emerald-700/70"
+        className={`${size === "thumb" ? "h-6 w-6" : "mb-2 h-10 w-10"} text-emerald-700/70`}
       >
         <path
           strokeLinecap="round"
@@ -51,12 +66,16 @@ export function ProductImage({
           d="M12 3v18M12 12c2.5-2.5 5-3 7-3M12 15c-2.5-2.5-5-3-7-3"
         />
       </svg>
-      <span className="text-xs font-medium tracking-wide text-emerald-800 uppercase">
-        {categoryName}
-      </span>
-      <span className="mt-1 line-clamp-1 text-xs text-emerald-700/80">
-        {name}
-      </span>
+      {size !== "thumb" && (
+        <>
+          <span className="text-xs font-medium tracking-wide text-emerald-800 uppercase">
+            {categoryName}
+          </span>
+          <span className="mt-1 line-clamp-1 text-xs text-emerald-700/80">
+            {name}
+          </span>
+        </>
+      )}
     </div>
   );
 }

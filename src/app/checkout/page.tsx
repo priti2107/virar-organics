@@ -60,19 +60,22 @@ async function CheckoutContent() {
 
 export default function CheckoutPage() {
   return (
-    <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div className="mb-8 space-y-1 border-b border-zinc-200 pb-5">
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-900 sm:text-3xl">
+    <section className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+      <div className="mb-8 space-y-1.5 border-b border-stone-200 pb-5">
+        <span className="inline-block text-xs font-semibold tracking-wider text-emerald-800 uppercase">
+          Secure Checkout
+        </span>
+        <h1 className="text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl">
           Checkout
         </h1>
-        <p className="text-sm text-zinc-600">
+        <p className="text-sm text-stone-600">
           Confirm your delivery address and payment method to place your order.
         </p>
       </div>
 
       <Suspense
         fallback={
-          <div className="h-64 animate-pulse rounded-xl border border-zinc-200 bg-zinc-50" />
+          <div className="h-64 animate-pulse rounded-2xl border border-stone-200 bg-white/80" />
         }
       >
         <CheckoutContent />
