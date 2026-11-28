@@ -44,8 +44,9 @@ export function getPublicRazorpayKeyId(): string | null {
   if (!isRazorpayConfigured()) {
     return null;
   }
-  const publicKey =
-    process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ?? process.env.RAZORPAY_KEY_ID;
+  // Use runtime server RAZORPAY_KEY_ID so Checkout always matches the key that created the order
+  // and avoids stale build-time inlined NEXT_PUBLIC_RAZORPAY_KEY_ID values.
+  const publicKey = process.env.RAZORPAY_KEY_ID?.trim();
   if (!publicKey || !publicKey.startsWith("rzp_test_")) {
     return null;
   }
